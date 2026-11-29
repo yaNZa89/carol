@@ -59,7 +59,7 @@ jobs:
           p = Path("native-android/app/src/main/assets/player.skeleton.json")
           raw = p.read_bytes()
           # Remove the literal backslash+n suffix emitted by the archived exporter.
-          if raw.endswith(b"\\\\n"):
+          if raw.endswith(b"\\n"):
               raw = raw[:-2]
           data = json.loads(raw.decode("utf-8"))
           bones = data["bones"]
