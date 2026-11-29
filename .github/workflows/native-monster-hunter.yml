@@ -56,7 +56,7 @@ jobs:
         timeout-minutes: 18
         run: |
           set -euo pipefail
-          SDK="\${ANDROID_SDK_ROOT:-\${ANDROID_HOME:-}}"
+          SDK="$ANDROID_HOME"
           export PATH="$SDK/platform-tools:$SDK/emulator:$SDK/build-tools/35.0.0:$PATH"
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
           AVDMANAGER="$(find "$SDK/cmdline-tools" -type f -name avdmanager | sort -V | tail -1)"
