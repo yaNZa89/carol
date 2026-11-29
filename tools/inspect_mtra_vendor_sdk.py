@@ -31,7 +31,7 @@ TARGETS = (
 )
 
 
-def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: list[tuple[int, int]]) -> dict:
+def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: list[tuple[int, int]], call_targets: list[int]) -> dict:
     pe = pefile.PE(str(path), fast_load=True)
     image_base = pe.OPTIONAL_HEADER.ImageBase
     strings: dict[str, list[int]] = {}
@@ -98,6 +98,25 @@ def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: 
                     })
                     offset = found + 1
 
+    call_xrefs = []
+    wanted_calls = set(call_targets)
+    for index, ins in enumerate(executable):
+        if ins.mnemonic != "call" or not ins.operands:
+            continue
+        operand = ins.operands[0]
+        if operand.type != X86_OP_IMM or operand.imm not in wanted_calls:
+            continue
+        lo = max(0, index - 12)
+        hi = min(len(executable), index + 20)
+        call_xrefs.append({
+            "target_va": hex(operand.imm),
+            "call_va": hex(ins.address),
+            "caller_context": [
+                {"address": hex(x.address), "mnemonic": x.mnemonic, "op_str": x.op_str}
+                for x in executable[lo:hi]
+            ],
+        })
+
     data_windows = []
     image_bytes = path.read_bytes()
     for start, end in data_windows_requested:
@@ -132,7 +151,7 @@ def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: 
         "xref_count": len(xrefs),
         "xrefs": xrefs,
         "code_windows": code_windows,
-        "data_windows": data_windows,
+        "data_windows": data_windows,\n        "call_xrefs": call_xrefs,
         "pointer_refs": pointer_refs,
         "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
@@ -154,9 +173,9 @@ def main() -> None:
     ap.add_argument("executable", type=Path)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--window", action="append", type=parse_window, default=[])
-    ap.add_argument("--data-window", action="append", type=parse_window, default=[])
+    ap.add_argument("--data-window", action="append", type=parse_window, default=[])\n    ap.add_argument("--call-target", action="append", type=lambda x: int(x, 0), default=[])
     args = ap.parse_args()
-    result = analyze(args.executable, args.window, args.data_window)
+    result = analyze(args.executable, args.window, args.data_window, args.call_target)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
