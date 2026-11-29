@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Locate code references to MTRA-related strings in the archived vendor converter.
+"""Statically locate MTRA-related strings and their x86 code references.
 
-The SDK executable is downloaded by CI into a temporary directory and is never
-executed or committed. This tool performs static PE32/x86 inspection only.
+The vendor executables are downloaded by CI into a temporary directory and are
+never executed or committed. This tool performs PE32/x86 inspection only.
 """
 from __future__ import annotations
 
@@ -22,6 +22,11 @@ TARGETS = (
     b"MTRA could not be created",
     b"MTRA file conversion failed",
     b"Converting TRA files to MTRA",
+    b"bone : %d",
+    b"Index error",
+    b"Begin error",
+    b"End error",
+    b"Mtra",
 )
 
 
@@ -38,9 +43,7 @@ def analyze(path: Path) -> dict:
                 pos = raw.find(needle, start)
                 if pos < 0:
                     break
-                file_offset = base + pos
-                rva = pe.get_rva_from_offset(file_offset)
-                va = image_base + rva
+                va = image_base + pe.get_rva_from_offset(base + pos)
                 strings.setdefault(needle.decode("ascii"), []).append(va)
                 start = pos + 1
 
@@ -49,33 +52,36 @@ def analyze(path: Path) -> dict:
     executable = []
     for section in pe.sections:
         if section.Characteristics & 0x20000000:  # IMAGE_SCN_MEM_EXECUTE
-            executable.append((image_base + section.VirtualAddress, section.get_data()))
+            executable.extend(md.disasm(
+                section.get_data(), image_base + section.VirtualAddress
+            ))
 
+    targets = {address: name for name, values in strings.items() for address in values}
     xrefs = []
-    for name, addresses in strings.items():
-        for target in addresses:
-            for base_va, code in executable:
-                instructions = list(md.disasm(code, base_va))
-                for index, ins in enumerate(instructions):
-                    if any(op.type == X86_OP_IMM and op.imm == target for op in ins.operands):
-                        lo = max(0, index - 12)
-                        hi = min(len(instructions), index + 18)
-                        xrefs.append({
-                            "string": name,
-                            "string_va": hex(target),
-                            "reference_va": hex(ins.address),
-                            "disassembly": [
-                                {"address": hex(x.address), "mnemonic": x.mnemonic, "op_str": x.op_str}
-                                for x in instructions[lo:hi]
-                            ],
-                        })
+    for index, ins in enumerate(executable):
+        for operand in ins.operands:
+            if operand.type != X86_OP_IMM or operand.imm not in targets:
+                continue
+            lo = max(0, index - 16)
+            hi = min(len(executable), index + 24)
+            xrefs.append({
+                "string": targets[operand.imm],
+                "string_va": hex(operand.imm),
+                "reference_va": hex(ins.address),
+                "disassembly": [
+                    {"address": hex(x.address), "mnemonic": x.mnemonic, "op_str": x.op_str}
+                    for x in executable[lo:hi]
+                ],
+            })
+
     return {
         "file": path.name,
         "machine": hex(pe.FILE_HEADER.Machine),
         "image_base": hex(image_base),
         "target_strings": {k: [hex(v) for v in vals] for k, vals in strings.items()},
+        "xref_count": len(xrefs),
         "xrefs": xrefs,
-        "note": "Static PE32 disassembly only; the vendor executable was not run.",
+        "note": "Static PE32/x86 disassembly only; the vendor executable was not run.",
     }
 
 
@@ -90,7 +96,7 @@ def main() -> None:
     print(json.dumps({
         "file": result["file"],
         "target_strings": result["target_strings"],
-        "xref_count": len(result["xrefs"]),
+        "xref_count": result["xref_count"],
     }, indent=2))
 
 
