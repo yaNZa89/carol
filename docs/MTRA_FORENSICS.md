@@ -1,0 +1,60 @@
+# MTRA v5 forensic findings
+
+Updated: 2026-11-29
+
+## Evidence source
+
+- Repository branch: `migration/asset-forensics`
+- Asset inventory workflow run: [46220022220](https://github.com/yaNZa89/carol/actions/runs/46220022220)
+- Artifact: `monster-hunter-i-asset-inventory` (contains extracted binary resources, mesh/skeleton exports, and `mtra-analysis.json`)
+- Player animation resource: `syokibugu__23439__m_pc1.mtra`, 42,019 bytes, signature `MT 05 00`, 43 actions, 47 segments per action.
+- Player mesh: `syokibugu__00003__pc1_gard_00.mbac`, 589 vertices and 47 bone records.
+
+## Verified player skeleton structure
+
+The exported 47-node hierarchy was checked independently against its own parent and vertex-range data:
+
+- Exactly one root (bone 0).
+- All parent indices are in range; no self-parent links.
+- Parent traversal finds no cycles.
+- 41 bones have non-empty vertex ranges.
+- Non-empty ranges cover vertices 0 through 589 contiguously, with no gaps or overlaps.
+- The exported mesh inventory reports 589 vertices and 47 bones, matching the skeleton export.
+
+This validates the exported hierarchy's internal structure and vertex partition. It does **not** yet prove that MTRA segment indices map one-to-one to these bone indices.
+
+## MTRA inventory results
+
+The inventory artifact contains 11 MTRA resources:
+
+| Resource | Format/result | Evidence |
+|---|---|---|
+| `m_pc1.mtra` | v5, partial | First unsupported segment type 3 at action 0, segment 31, offset 0x2f5 |
+| `m_aputo.mtra` | v5, partial | Type 3 at action 2, segment 4, offset 0xec0 |
+| `m_rango.mtra` | v5, partial | Type 3 at action 1, segment 26, offset 0x4ef |
+| `m_ranpos.mtra` | v5, partial | Type 3 at action 0, segment 22, offset 0x1e4 |
+| `m_reusu.mtra` | v5, partial | Type 3 at action 0, segment 2, offset 0x6a |
+| `m_mosu.mtra` | v4 | Explicitly unsupported by the v5 parser |
+| Five small effects/actions | v5, fully parsed | Types 0, 1, 4 and 6 appear in these resources |
+
+The player resource begins with a segment-type-3 record at byte offset `0x2f5`. Its first bytes are:
+
+```
+03 00 00 00 00 00 00 08 00 00 00
+8c ff fe 0c 54 09 01 00 8c ff 69 06
+a7 0e 02 00 9e ff dd 01 e3 0f ...
+```
+
+Type 3 recurs in multiple unrelated v5 animation resources. The current parser intentionally stops at the first type-3 record because its framing/length has not been established. Continuing by guessing a record length would desynchronize every following segment and invalidate action boundaries.
+
+## Interpretation boundary
+
+- Segment count 47 matching the player skeleton's 47 bones is a useful structural lead, not proof of semantic correspondence.
+- The type-3 payload's record framing, field meanings, interpolation rules, and time units remain unknown.
+- Types 4 and 6 are structurally consumed in the small parsed resources, but their fields remain generically named; parsing their byte counts is not semantic decoding.
+- The v4 resource requires a separate version-specific investigation.
+- No keyframes have been applied to the player skeleton, and no animated playback is implemented.
+
+## Next safe engineering step
+
+Obtain an authoritative MTRA/TRA layout reference or derive the type-3 framing from independent, complete samples with repeatable boundary checks. Then add a parser that verifies every action boundary, auxiliary table, trailer, and full-file consumption before assigning semantics or binding tracks to bones. Keep unknown payloads as diagnostics until that proof exists.
