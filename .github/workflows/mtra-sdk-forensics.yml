@@ -1,0 +1,83 @@
+name: MTRA vendor SDK forensics
+
+on:
+  push:
+    branches: [migration/asset-forensics]
+    paths:
+      - ".github/workflows/mtra-sdk-forensics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-sdk:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download preserved HI Corporation SDK archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sdk reports
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/j2me-preservation/MascotCapsule/master/Docs_Resources_SDK/m3dconverter_v5_1.zip \
+            -o sdk/m3dconverter_v5_1.zip
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/j2me-preservation/MascotCapsule/master/Docs_Resources_SDK/pvmicro_v5_0.zip \
+            -o sdk/pvmicro_v5_0.zip
+          sha256sum sdk/*.zip | tee reports/archive-sha256.txt
+
+      - name: Inventory SDK binaries and documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          for archive in sdk/*.zip; do
+            name="$(basename "$archive" .zip)"
+            mkdir -p "sdk/$name"
+            unzip -q "$archive" -d "sdk/$name"
+            {
+              echo "===== $name: archive contents ====="
+              unzip -l "$archive"
+              echo
+              echo "===== $name: executable and library file types ====="
+              find "sdk/$name" -type f -print0 |
+                while IFS= read -r -d '' file; do
+                  description="$(file -b "$file")"
+                  case "$description" in
+                    *PE32*|*MS-DOS*|*ELF*|*shared\ object*)
+                      printf '%s: %s\n' "$file" "$description"
+                      ;;
+                  esac
+                done
+            } >> reports/sdk-inventory.txt
+            find "sdk/$name" -type f -print0 |
+              while IFS= read -r -d '' file; do
+                description="$(file -b "$file")"
+                case "$description" in
+                  *PE32*|*MS-DOS*)
+                    {
+                      echo "===== STRINGS: $file ====="
+                      strings -a "$file" |
+                        grep -Ei 'mtra|actiontable|keyframe|segment|bone|rotation|translation|scale|error|version' |
+                        head -n 250 || true
+                    } >> reports/sdk-strings.txt
+                    if command -v objdump >/dev/null 2>&1; then
+                      {
+                        echo "===== IMPORTS: $file ====="
+                        objdump -p "$file" 2>/dev/null |
+                          grep -E 'DLL Name|Export Table|Ordinal/Name Pointer' |
+                          head -n 150 || true
+                      } >> reports/sdk-imports.txt
+                    fi
+                    ;;
+                esac
+              done
+          done
+
+      - name: Upload forensic report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtra-vendor-sdk-forensics
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
