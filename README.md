@@ -48,8 +48,8 @@ The recovered Android app is currently a static 3D model viewer prototype, not t
 - Type 3 is parsed into a neutral vector/keyframe/angle structure, but semantic labels, interpolation, and runtime bone application remain incomplete.
 - The MTRA v4 resource is not yet supported by the v5 reader.
 - Skeleton JSON is exported but not yet consumed by the renderer.
-- The current repository tree does not yet include the player OBJ/texture files expected by the renderer.
-- The native model preview still needs asset/render validation; no emulator workflow is part of the project.
+- The player OBJ/texture are staged by the APK workflow from the preserved asset artifact; they are not checked into the source tree.
+- The API 19 debug APK builds and packages the preview assets, but actual rendering/device validation remains pending; no emulator workflow is part of the project.
 
 Do not describe the prototype as playable or device-verified until it has been built and validated on a real Android 4.4 target.
 
