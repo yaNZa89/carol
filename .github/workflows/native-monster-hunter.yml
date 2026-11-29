@@ -102,7 +102,8 @@ jobs:
           fi
           adb shell screencap -p /sdcard/mhi-preview.png
           adb pull /sdcard/mhi-preview.png mhi-asset-report/native-preview-api19.png
-          echo "Native preview installed and remained foreground on Android 4.4 API 19."
+          python -c "from PIL import Image; im=Image.open('mhi-asset-report/native-preview-api19.png').convert('RGB'); colors=im.getcolors(maxcolors=1000000); assert colors is not None and len(colors)>=8, 'blank or clear-only screenshot'; print('Screenshot unique colors:', len(colors))"
+          echo "Native preview installed, remained foreground, and produced a nontrivial frame on Android 4.4 API 19."
       - name: Publish native preview APK
         uses: actions/upload-artifact@v4
         with:
