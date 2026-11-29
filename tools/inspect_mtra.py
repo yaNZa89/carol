@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Strict structural inventory for Mascot Capsule Micro3D MTRA v5 resources.
 
-Known segment types follow the public MascotCapsule mtratool layout. Unknown
-segment types are preserved as bounded raw diagnostics; their payload is not
-guessed or skipped.
+Known segment types follow the public MascotCapsule mtratool layout. Segment
+type 3 is decoded from the vendor converter's matching per-segment writer.
+Unknown segment types are preserved as bounded raw diagnostics; their payload
+is not guessed or skipped.
 """
 from __future__ import annotations
 
@@ -74,6 +75,11 @@ def parse(path: Path):
                 ):
                     count = r.u16()
                     segment[label] = r.records(count, fmt)
+            elif kind == 3:
+                base_x, base_y, base_z, count = struct.unpack("<3hH", r.take(8))
+                segment["base_values_q4096"] = [base_x, base_y, base_z]
+                segment["keyframes"] = r.records(count, "<Hhhh")
+                segment["angle_q4096_turns"] = struct.unpack("<h", r.take(2))[0]
             elif kind == 4:
                 count = r.u16()
                 segment["unknown4_type1"] = r.records(count, "<4H")
