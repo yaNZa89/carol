@@ -1,4 +1,4 @@
-name: MTRA vendor SDK forensics # corrected call-target CLI
+name: MTRA vendor SDK forensics # decode explicit helper ranges # corrected call-target CLI
 
 on:
   push:
