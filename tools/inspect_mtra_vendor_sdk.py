@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import struct
 from pathlib import Path
 
 import pefile
@@ -74,6 +75,29 @@ def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
                 ],
             })
 
+    pointer_refs = []
+    for section in pe.sections:
+        raw = section.get_data()
+        raw_base = section.PointerToRawData
+        executable_section = bool(section.Characteristics & 0x20000000)
+        for name, addresses in strings.items():
+            for address in addresses:
+                needle = struct.pack("<I", address)
+                offset = 0
+                while True:
+                    found = raw.find(needle, offset)
+                    if found < 0:
+                        break
+                    pointer_refs.append({
+                        "string": name,
+                        "string_va": hex(address),
+                        "section": section.Name.rstrip(b"\\0").decode("ascii", errors="replace"),
+                        "reference_va": hex(image_base + section.VirtualAddress + found - raw_base),
+                        "raw_offset": hex(raw_base + found),
+                        "in_executable_section": executable_section,
+                    })
+                    offset = found + 1
+
     code_windows = []
     for start, end in windows:
         instructions = [
@@ -95,6 +119,7 @@ def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
         "xref_count": len(xrefs),
         "xrefs": xrefs,
         "code_windows": code_windows,
+        "pointer_refs": pointer_refs,
         "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
 
