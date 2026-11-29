@@ -132,9 +132,15 @@ def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: 
 
     code_windows = []
     for start, end in windows:
+        # Disassemble the explicitly requested VA range directly from its PE
+        # section, even when the section lacks IMAGE_SCN_MEM_EXECUTE. Some
+        # converter helper code resides in such sections despite direct CALLs.
+        rva = start - image_base
+        offset = pe.get_offset_from_rva(rva)
+        raw = image_bytes[offset:offset + (end - start)]
         instructions = [
             {"address": hex(ins.address), "mnemonic": ins.mnemonic, "op_str": ins.op_str}
-            for ins in executable if start <= ins.address < end
+            for ins in md.disasm(raw, start)
         ]
         code_windows.append({
             "start_va": hex(start),
