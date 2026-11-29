@@ -102,6 +102,9 @@ jobs:
             --data-window 0x479d10:0x479da0 \
             --data-window 0x47f200:0x47f340 \
             --data-window 0x479b20:0x479cb0 \
+            --call-target 0x411e60 \
+            --call-target 0x411a90 \
+            --call-target 0x413a20 \
             --call-target 0x414d90 \
             --call-target 0x414cd0 \
             --call-target 0x414d00 \
