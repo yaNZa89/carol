@@ -5,7 +5,7 @@ import io, json, re, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "test-assets"
+ASSETS = ROOT / "source"
 OUT = ROOT / "mhi-asset-report"
 OUT.mkdir(exist_ok=True)
 
