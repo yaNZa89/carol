@@ -16,14 +16,12 @@ Consolidation into yaNZa89/carol.
 The source branch comparison revealed the native Android project that had not been identified in the initial branch inventory. The following files were recovered and copied:
 - Android manifest and Gradle configuration.
 - MainActivity.java and HunterRenderer.java.
-- Native preview build workflow, adapted from test-assets/ to Carol's source/ paths.
-- The original chained workflow-run smoke test was consolidated into the same workflow to avoid dependence on a workflow file existing on the default branch.
 
 The renderer is currently a static-pose GLES2 model viewer with keypad-driven viewing controls. It is not a playable Monster Hunter game.
 
 ## Workflow distinction
 
 - .github/workflows/mhi-asset-forensics.yml: read-only asset inventory and conversion artifact workflow.
-- .github/workflows/native-monster-hunter.yml: native APK build plus Android 4.4/API 19 emulator install/launch smoke test and evidence artifacts.
+- The emulator-based native build/smoke workflow was later removed at the project owner's direction; no emulator workflow remains in scope.
 
 No successful native workflow run has been confirmed yet. Do not report a passing APK or playable game until the CI evidence is inspected.
