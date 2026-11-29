@@ -40,6 +40,15 @@ Source provenance:
 - The failed emulator-based workflow has been removed at the project owner's direction. No emulator is being built or maintained as a project deliverable.
 - Native APK build and rendering validation remain pending; do not claim a successful APK or playable game without actual build evidence.
 
+## Latest MTRA investigation checkpoint (2026-11-29)
+
+- Static converter code-window analysis is now part of the CI report. Latest successful run: [46238892863](https://github.com/yaNZa89/carol/actions/runs/46238892863), artifact `mtra-vendor-sdk-forensics`.
+- Identified cursor readers for little-endian 16-bit values, 32-bit values, float32 values, and three-float vectors in M3DConverter 5.1.
+- Identified a TRA-side repeated object-processing loop with a 0xAC-byte object stride and 8-byte keyframe-pair arrays. This is source-side converter evidence only; it has not been equated to the compiled MTRA type-3 payload.
+- Corrected the interpretation of the `Keyframe overflow` string xref: it occurs in a large dynamic-stack-allocation/stack-probing path and does not establish the type-3 record format.
+- The MTRA type-3 parser remains intentionally unchanged. No record lengths or field semantics have been guessed.
+- Full details and exact static addresses are in `docs/MTRA_FORENSICS.md`.
+
 ## Remaining stages
 
 1. Finish native asset loading and confirm mesh/texture decoding through code-level diagnostics.
