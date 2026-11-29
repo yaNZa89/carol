@@ -103,6 +103,8 @@ jobs:
             --window 0x414f30:0x415050 \
             --window 0x41cd60:0x41d110 \
             --window 0x441a00:0x441d20 \
+            --window 0x441d60:0x441eb0 \
+            --window 0x414ef0:0x415050 \
             --window 0x41ce70:0x41cf20 \
             --window 0x418d00:0x419050 \
             --window 0x419200:0x419900 \
