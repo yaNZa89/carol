@@ -91,8 +91,8 @@ def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
                     pointer_refs.append({
                         "string": name,
                         "string_va": hex(address),
-                        "section": section.Name.rstrip(b"\\0").decode("ascii", errors="replace"),
-                        "reference_va": hex(image_base + section.VirtualAddress + found - raw_base),
+                        "section": section.Name.rstrip(b"\x00").decode("ascii", errors="replace"),
+                        "reference_va": hex(image_base + section.VirtualAddress + found),
                         "raw_offset": hex(raw_base + found),
                         "in_executable_section": executable_section,
                     })
