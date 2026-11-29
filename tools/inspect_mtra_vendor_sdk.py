@@ -31,7 +31,7 @@ TARGETS = (
 )
 
 
-def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
+def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: list[tuple[int, int]]) -> dict:
     pe = pefile.PE(str(path), fast_load=True)
     image_base = pe.OPTIONAL_HEADER.ImageBase
     strings: dict[str, list[int]] = {}
@@ -98,6 +98,19 @@ def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
                     })
                     offset = found + 1
 
+    data_windows = []
+    image_bytes = path.read_bytes()
+    for start, end in data_windows_requested:
+        offset = pe.get_offset_from_rva(start - image_base)
+        raw = image_bytes[offset:offset + (end - start)]
+        data_windows.append({
+            "start_va": hex(start),
+            "end_va": hex(end),
+            "raw_offset": hex(offset),
+            "hex": raw.hex(),
+            "ascii": "".join(chr(b) if 32 <= b < 127 else "." for b in raw),
+        })
+
     code_windows = []
     for start, end in windows:
         instructions = [
@@ -118,7 +131,7 @@ def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
         "target_strings": {k: [hex(v) for v in vals] for k, vals in strings.items()},
         "xref_count": len(xrefs),
         "xrefs": xrefs,
-        "code_windows": code_windows,
+        "code_windows": code_windows,\n        "data_windows": data_windows,
         "pointer_refs": pointer_refs,
         "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
@@ -140,8 +153,9 @@ def main() -> None:
     ap.add_argument("executable", type=Path)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--window", action="append", type=parse_window, default=[])
+    ap.add_argument("--data-window", action="append", type=parse_window, default=[])
     args = ap.parse_args()
-    result = analyze(args.executable, args.window)
+    result = analyze(args.executable, args.window, args.data_window)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
