@@ -83,10 +83,18 @@ jobs:
             --window 0x408e00:0x409800 \
             --window 0x414d00:0x415100 \
             --window 0x415b00:0x416300 \
+            --window 0x415f70:0x416300 \
+            --window 0x41d500:0x41d900 \
+            --window 0x41f300:0x41f600 \
+            --window 0x419700:0x419e60 \
+            --window 0x414c80:0x415100 \
             --window 0x418d00:0x419050 \
             --window 0x419200:0x419900 \
             --window 0x419e00:0x41a260 \
             --window 0x426d80:0x427100 \
+            --data-window 0x4797a0:0x479840 \
+            --data-window 0x479d10:0x479da0 \
+            --data-window 0x47f200:0x47f340 \
             --output reports/converter-xrefs.json
           python3 tools/inspect_mtra_vendor_sdk.py sdk/pvmicro_v5_0/pvmicro_v5_0/PVMicro5.0E.exe --output reports/pvmicro-xrefs.json
 
