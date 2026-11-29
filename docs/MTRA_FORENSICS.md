@@ -58,3 +58,23 @@ Type 3 recurs in multiple unrelated v5 animation resources. The current parser i
 ## Next safe engineering step
 
 Obtain an authoritative MTRA/TRA layout reference or derive the type-3 framing from independent, complete samples with repeatable boundary checks. Then add a parser that verifies every action boundary, auxiliary table, trailer, and full-file consumption before assigning semantics or binding tracks to bones. Keep unknown payloads as diagnostics until that proof exists.
+
+
+## Newly found upstream research and a concrete recovery route
+
+The initial type-3 blocker is confirmed to be a gap in the public reverse-engineering toolchain, not an isolated bug in this project:
+
+- The upstream [j2me-preservation/MascotCapsule](https://github.com/j2me-preservation/MascotCapsule) repository contains `tools/mtratool.py`. Its MTRA v5 reader supports segment types 0, 1, 2, 4, 5 and 6, and explicitly leaves type 3 unimplemented. The current Carol parser follows the same known record framing.
+- The upstream repository also preserves HI Corporation's SDK material, including `Docs_Resources_SDK/m3dconverter_v5_1.zip`, `Docs_Resources_SDK/pvmicro_v5_0.zip`, and the TRA4 data-format documentation. The TRA4 specification is for the authoring/interchange format; it is useful for understanding animation channels but is not, by itself, a byte-layout specification for this compiled MTRA v5 type-3 record.
+- The upstream format research article states that MTRA records are per-bone segments and correspond conceptually to source TRA animation data, while also documenting that decoding required reverse-engineering the vendor converter. This matches the evidence here and cautions against treating a TRA4 source record as if it were directly identical to an MTRA record.
+
+### Recommended recovery plan
+
+1. Inspect the preserved HI Corporation M3DConverter 5.1 and PVMicro 5.0 packages in an isolated, non-emulator analysis job. Record package contents, executable architecture, imports/strings, and whether PVMicro can load the Monster Hunter player MTRA alongside the MBAC.
+2. If the vendor viewer can play the actions, use it as an independent oracle: capture action/frame counts and compare selected poses against the 47-bone hierarchy. This validates semantics without pretending the public parser already understands type 3.
+3. Reverse the type-3 record from the converter's own reader/writer path, or from paired source TRA and compiled MTRA samples produced by the official converter. Require exact action-boundary and trailer validation before accepting any inferred record length.
+4. Only then implement type 3 in `tools/inspect_mtra.py`, add fixtures from every affected resource, and bind tracks to the mesh skeleton. Keep unknown type-3 bytes opaque until this validation passes.
+
+### Important distinction
+
+The official SDK archives are preserved by the upstream public research repository, not by Carol. Carol remains the only active Monster Hunter project repository. The next task is to use those references as forensic inputs and commit only original analysis notes, scripts, and verified findings here; do not import unrelated projects or claim the proprietary SDK is already running.
