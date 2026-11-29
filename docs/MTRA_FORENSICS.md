@@ -78,3 +78,19 @@ The initial type-3 blocker is confirmed to be a gap in the public reverse-engine
 ### Important distinction
 
 The official SDK archives are preserved by the upstream public research repository, not by Carol. Carol remains the only active Monster Hunter project repository. The next task is to use those references as forensic inputs and commit only original analysis notes, scripts, and verified findings here; do not import unrelated projects or claim the proprietary SDK is already running.
+
+
+## Vendor converter static inspection (CI result)
+
+The first vendor-SDK inventory completed successfully in GitHub Actions:
+
+- Run: [46221427847](https://github.com/yaNZa89/carol/actions/runs/46221427847)
+- Artifact: `mtra-vendor-sdk-forensics`
+- `M3DConverter5.1.exe`: PE32 x86 GUI executable, 651,264 bytes.
+- `PVMicro5.0E.exe` and `PVMicro5.0J.exe`: PE32 x86 GUI executables.
+- Converter archive SHA-256: `4a52b5ea5cb4c4b06e037c4ca56921bc507ad53300c8dfc933f1486fe31e64c7`.
+- Viewer archive SHA-256: `05b2b173b1995437af923f06ae04b58e17d4a720ae5222dd97b46fce654e1358`.
+
+The converter contains diagnostic strings that give us concrete reverse-engineering anchors: `segment format %d: %dbytes %dsegments`, `Keyframe overflow`, `tra read error`, `MTRA could not be created`, and `Converting TRA files to MTRA`. The viewer contains `Mtra`, `bone : %d`, and `Index error` / `Begin error` / `End error` diagnostics. The converter imports standard Win32 GUI/runtime libraries; no separate Mascot DLL was listed in its import table.
+
+These strings are evidence that the vendor converter has explicit segment-format and keyframe processing paths. They are not yet proof of type-3 field meanings. The follow-up workflow now performs static x86 code-reference analysis around these strings (without executing the archived binaries); its report must be reviewed before any parser change is accepted.
