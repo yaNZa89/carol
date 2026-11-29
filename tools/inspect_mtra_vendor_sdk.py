@@ -131,7 +131,8 @@ def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: 
         "target_strings": {k: [hex(v) for v in vals] for k, vals in strings.items()},
         "xref_count": len(xrefs),
         "xrefs": xrefs,
-        "code_windows": code_windows,\n        "data_windows": data_windows,
+        "code_windows": code_windows,
+        "data_windows": data_windows,
         "pointer_refs": pointer_refs,
         "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
