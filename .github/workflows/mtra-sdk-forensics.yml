@@ -19,6 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sdk reports
+          python3 -m pip install --quiet pefile capstone
           curl -fL --retry 3 \
             https://raw.githubusercontent.com/j2me-preservation/MascotCapsule/master/Docs_Resources_SDK/m3dconverter_v5_1.zip \
             -o sdk/m3dconverter_v5_1.zip
@@ -73,6 +74,9 @@ jobs:
                 esac
               done
           done
+          python3 tools/inspect_mtra_vendor_sdk.py \\
+            sdk/m3dconverter_v5_1/m3dconverter_v5_1/M3DConverter5.1.exe \\
+            --output reports/converter-xrefs.json
 
       - name: Upload forensic report only
         uses: actions/upload-artifact@v4
