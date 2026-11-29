@@ -94,6 +94,7 @@ jobs:
             --window 0x414c00:0x415100 \
             --window 0x414f30:0x415050 \
             --window 0x41cd60:0x41d110 \
+            --window 0x441a00:0x441d20 \
             --window 0x41ce70:0x41cf20 \
             --window 0x418d00:0x419050 \
             --window 0x419200:0x419900 \
