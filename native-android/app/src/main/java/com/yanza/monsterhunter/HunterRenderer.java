@@ -34,6 +34,8 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
 
     private final AssetManager assets;
     private FloatBuffer vertices;
+    private BoneSkeleton skeleton;
+    private MtraFile playerMotion;
     private int vertexCount, program, textureId, textureWidth, textureHeight;
     private int positionHandle, normalHandle, uvHandle, mvpHandle, textureHandle;
     private float yaw=18f, pitch=8f, zoom=2.7f;
@@ -66,6 +68,11 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
         textureHandle=GLES20.glGetUniformLocation(program,"uTexture");
         loadTexture("gard_00.png");
         loadObj("player.obj");
+        try {
+            playerMotion=MtraFile.read(assets.open("player.mtra"));
+            if(playerMotion.segmentCount!=skeleton.parent.length)
+                throw new IllegalStateException("MTRA segment count does not match skeleton bone count");
+        } catch(Exception e) { throw new IllegalStateException("Unable to load player.mtra",e); }
     }
 
     private void loadObj(String name) {
@@ -91,6 +98,8 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
         } catch(Exception e) { throw new IllegalStateException("Unable to load player.obj", e); }
 
         if(points.isEmpty() || faces.isEmpty()) throw new IllegalStateException("player.obj contains no mesh vertices/faces");
+        try { skeleton=BoneSkeleton.read(assets,"player.skeleton.json",points.size()); }
+        catch(Exception e) { throw new IllegalStateException("Unable to load player skeleton",e); }
         if(textureWidth <= 0 || textureHeight <= 0) throw new IllegalStateException("Texture dimensions are unavailable");
         float minX=Float.MAX_VALUE,minY=Float.MAX_VALUE,minZ=Float.MAX_VALUE;
         float maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE,maxZ=-Float.MAX_VALUE;
