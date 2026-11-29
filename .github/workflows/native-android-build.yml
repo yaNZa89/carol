@@ -53,6 +53,21 @@ jobs:
           cp extracted/extracted-assets/syokibugu__00003__pc1_gard_00.obj "$assets/player.obj"
           cp extracted/extracted-assets/syokibugu__00003__pc1_gard_00.skeleton.json "$assets/player.skeleton.json"
           cp extracted/extracted-assets/syokibugu__23439__m_pc1.mtra "$assets/player.mtra"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("native-android/app/src/main/assets/player.skeleton.json")
+          raw = p.read_bytes()
+          # Remove the literal backslash+n suffix emitted by the archived exporter.
+          if raw.endswith(b"\\\\n"):
+              raw = raw[:-2]
+          data = json.loads(raw.decode("utf-8"))
+          bones = data["bones"]
+          assert len(bones) == 47, f"expected 47 player bones, got {len(bones)}"
+          assert all(b["index"] == i for i, b in enumerate(bones))
+          p.write_text(json.dumps(data, separators=(",", ":")) + "\\n", encoding="utf-8")
+          print(f"Validated player skeleton: {len(bones)} bones")
+          PY
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from PIL import Image
