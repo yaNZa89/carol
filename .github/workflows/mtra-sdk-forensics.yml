@@ -18,6 +18,39 @@ jobs:
       - name: Checkout Carol forensic tools
         uses: actions/checkout@v4
 
+      - name: Run MTRA parser unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Download preserved Monster Hunter asset fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: monster-hunter-i-asset-inventory
+          path: test-assets
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: yaNZa89/carol
+          run-id: 46220022220
+
+      - name: Validate all preserved MTRA assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/inspect_mtra.py test-assets/extracted-assets/*.mtra --output reports/mtra-inventory-parse.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          results = json.loads(Path("reports/mtra-inventory-parse.json").read_text())
+          v5 = [item for item in results if item.get("version") == 5]
+          v4 = [item for item in results if item.get("version") == 4]
+          assert len(v5) == 10, f"expected 10 MTRA v5 files, got {len(v5)}"
+          assert all(item["status"] == "parsed" and item["fully_consumed"] for item in v5), "one or more v5 files did not parse completely"
+          assert len(v4) == 1 and v4[0]["status"] == "unsupported_version", "expected the single v4 file to remain explicitly unsupported"
+          type3 = [segment for item in v5 for action in item["actions"] for segment in action["segments"] if segment["type"] == 3]
+          keyframes = sum(len(segment["keyframes"]) for segment in type3)
+          assert len(type3) == 104, f"expected 104 Type 3 segments, got {len(type3)}"
+          assert keyframes == 564, f"expected 564 Type 3 keyframes, got {keyframes}"
+          print(f"Validated {len(v5)} MTRA v5 files, {len(type3)} Type 3 segments, {keyframes} Type 3 keyframes; v4 remains separately unsupported.")
+          PY
+
       - name: Download preserved HI Corporation SDK archives
         shell: bash
         run: |
