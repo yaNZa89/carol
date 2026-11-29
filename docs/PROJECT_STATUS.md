@@ -23,7 +23,8 @@ The renderer is a GLES2 OBJ/texture preview. It is not a game engine or playable
 - MBAC v5 geometry subset decoder to OBJ plus skeleton JSON.
 - MTRA v5 structural inspector; the first five major v5 animation resources stop at an unframed type-3 segment, and one separate resource is v4.
 - Player skeleton hierarchy independently validated: 47 nodes, one root, valid acyclic parent graph, and contiguous non-overlapping vertex ranges covering all 589 vertices.
-- Detailed binary evidence and parser boundary notes: docs/MTRA_FORENSICS.md.
+- Detailed binary evidence, upstream parser comparison, and the vendor-SDK recovery plan: docs/MTRA_FORENSICS.md.
+- Added a non-emulator CI workflow to inventory the preserved HI Corporation M3DConverter 5.1 and PVMicro 5.0 packages; it reports archive contents, executable types, strings, and imports without executing vendor binaries.
 - 19 MBAC assets extracted and converted; 7,079 vertices and 9,647 polygons total.
 - Example pc1_gard_00.mbac: 589 vertices, 439 triangles, 295 quads, 47 bones.
 - m_pc1.mtra: 42,019 bytes, MTRA v5, 43 actions and 47 segments/action in the current structural inventory.
