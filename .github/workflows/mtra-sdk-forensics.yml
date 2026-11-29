@@ -131,7 +131,9 @@ jobs:
             --window 0x415f70:0x416300 \
             --window 0x41d500:0x41d900 \
             --window 0x41f300:0x41f600 \
+            --window 0x419340:0x419700 \
             --window 0x419700:0x419e60 \
+            --window 0x41a210:0x41a650 \
             --window 0x414c00:0x415100 \
             --window 0x414f30:0x415050 \
             --window 0x41cd60:0x41d110 \
@@ -155,6 +157,9 @@ jobs:
             --call-target 0x414c10 \
             --call-target 0x415ad0 \
             --call-target 0x415bc0 \
+            --call-target 0x419340 \
+            --call-target 0x419720 \
+            --call-target 0x4197c0 \
             --call-target 0x41a2b0 \
             --call-target 0x413c60 \
             --call-target 0x4143b0 \
