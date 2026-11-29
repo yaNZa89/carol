@@ -1,0 +1,86 @@
+name: Build Monster Hunter native Android API 19
+
+on:
+  push:
+    branches: [migration/asset-forensics]
+    paths:
+      - "native-android/**"
+      - ".github/workflows/native-android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Carol
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Download preserved game asset inventory
+        uses: actions/download-artifact@v4
+        with:
+          name: monster-hunter-i-asset-inventory
+          path: extracted
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: yaNZa89/carol
+          run-id: 46220022220
+
+      - name: Stage native preview and animation assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets="native-android/app/src/main/assets"
+          mkdir -p "$assets"
+          cp extracted/extracted-assets/syokibugu__00003__pc1_gard_00.obj "$assets/player.obj"
+          cp extracted/extracted-assets/syokibugu__00003__pc1_gard_00.skeleton.json "$assets/player.skeleton.json"
+          cp extracted/extracted-assets/syokibugu__23439__m_pc1.mtra "$assets/player.mtra"
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          source = "extracted/extracted-assets/syokibugu__14339__gard_00.bmp"
+          target = "native-android/app/src/main/assets/gard_00.png"
+          Image.open(source).convert("RGBA").save(target, optimize=True)
+          print("Staged player.obj, player.skeleton.json, player.mtra, and gard_00.png")
+          PY
+          test -s "$assets/player.obj"
+          test -s "$assets/player.mtra"
+          test -s "$assets/gard_00.png"
+          ls -lh "$assets"
+
+      - name: Build debug APK
+        run: gradle --no-daemon -p native-android :app:assembleDebug
+
+      - name: Report APK
+        run: |
+          set -euo pipefail
+          apk="native-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          sha256sum "$apk"
+          ls -lh "$apk"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: monster-hunter-native-api19-debug-apk
+          path: native-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
