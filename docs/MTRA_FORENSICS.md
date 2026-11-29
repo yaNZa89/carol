@@ -340,3 +340,19 @@ This framing was independently checked at the first Type 3 occurrence in all fiv
 - `m_mosu.mtra` is the single v4 resource and remains explicitly unsupported by the v5 parser; it is not counted as a v5 failure.
 
 The Type 3 binary framing is now implemented and validated. Semantic labels for the three base values and three keyframe channels, interpolation behavior, and the runtime mapping to skeleton bones remain separate tasks. No Type 3 values have yet been applied to a rendered skeleton, and no native Android APK/runtime test is claimed by this parser milestone.
+
+
+## TRA channel grouping and Type 3 vector/angle interpretation (2026-11-29)
+
+The next source-side trace connects the ten TRA scalar tracks to the vector/angle fields used by the segment writer:
+
+- `0x419720` groups the ten parsed scalar tracks into three groups of three tracks, passed to `0x4197C0` as vector-like triplets, plus a final scalar track passed to `0x419340`.
+- The track-offset table at `0x479D38..0x479D5C` is `0x34, 0x3C, 0x44, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C`; the matching parsed-record channel offsets at `0x479D60..0x479D88` are `0x98, 0xA0, 0xA8, 0xB0, 0xB8, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0`.
+- `0x41A2B0` builds the per-record conversion objects with a `0xE8` stride. It processes all ten tracks, applies a `π/180` multiplier to the final scalar track at output offset `+0x7C`, and normalizes a three-component vector from the track pointers at `+0xCC`, `+0xD4`, and `+0xDC` to magnitude 4096 before the Type 3 writer consumes it.
+- The double constant at `0x46A290` decodes to `0.017453292519943295`, exactly `π/180`. The Type 3 writer's separate conversion `radians * 4096/(2π)` therefore makes the stored angular unit equivalent to `degrees * 4096/360`.
+
+### Interpretation
+
+This links Type 3 to a normalized three-component vector plus a separate angular value. That combination is strongly consistent with an axis-and-angle rotation representation. The converter's normalization and degree-to-radian conversion are direct code evidence; the exact MascotCapsule semantic label and how the engine applies the vector/angle to a bone are not yet confirmed. For now the parser deliberately exposes neutral names (`base_values_q4096`, `keyframes`, `angle_q4096_turns`) rather than claiming a bone-rotation API.
+
+The same `0x419720` function also forms two other vector triplets from the remaining six source tracks. Their mapping to the other MTRA segment kinds is a useful next target; it may explain which track family Type 3 represents and how the other transform components are encoded.
