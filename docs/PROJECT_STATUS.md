@@ -13,7 +13,6 @@ The prior native work was found on yaNZa89/Project-Doja-API-19 branch feature/mh
 - native-android/app/src/main/java/com/yanza/monsterhunter/MainActivity.java
 - native-android/app/src/main/java/com/yanza/monsterhunter/HunterRenderer.java
 - Gradle project files under native-android/
-- Build-and-emulator-smoke workflow: .github/workflows/native-monster-hunter.yml
 
 The renderer is a GLES2 OBJ/texture preview. It is not a game engine or playable port. Current keypad actions rotate and pitch the preview, zoom with softkeys, toggle auto-rotation with center, and reset with Back.
 
@@ -34,23 +33,20 @@ Source provenance:
 
 ## Current build/test status
 
-- Native Gradle project and workflow have been migrated and adapted to Carol's source/ layout.
-- Workflow is configured to build a debug APK, boot an Android 4.4/API 19 x86 emulator, install and launch the app, check that it remains foreground without a fatal crash marker, and upload screenshots/log evidence.
-- No successful run has yet been confirmed. An empty commit status is not a successful build.
-- Even a successful foreground smoke test is not proof of correct 3D rendering or gameplay. The screenshot must be inspected for the actual model.
+- Native Gradle project has been migrated into this repository.
+- The failed emulator-based workflow has been removed at the project owner's direction. No emulator is being built or maintained as a project deliverable.
+- Native APK build and rendering validation remain pending; do not claim a successful APK or playable game without actual build evidence.
 
 ## Remaining stages
 
-1. Run and fix the native API-19 build/emulator workflow.
-2. Inspect the captured screenshot and confirm mesh and texture render correctly.
-3. Fix the preview loader's assumptions (OBJ UV/texture dimensions, error visibility, and rendering diagnostics) based on evidence.
-4. Complete MTRA keyframe decoding and validate the skeleton hierarchy.
-5. Bind animation tracks to the 47-bone player mesh and implement skinning.
-6. Decode scene/map/model/texture resources needed for the village and battle scenes.
-7. Build the native game loop, player movement, camera, HUD, menus, combat and save/state handling.
-8. Expand physical keypad mapping into actual game controls.
-9. Verify sustained runtime and gameplay input on Android 4.4 emulator/device.
+1. Finish native asset loading and confirm mesh/texture decoding through code-level diagnostics.
+2. Complete MTRA keyframe decoding and validate the skeleton hierarchy.
+3. Bind animation tracks to the 47-bone player mesh and implement skinning.
+4. Decode scene/map/model/texture resources needed for the village and battle scenes.
+5. Build the native game loop, player movement, camera, HUD, menus, combat and save/state handling.
+6. Expand physical keypad mapping into actual game controls.
+7. Validate builds and runtime on a physical Android 4.4/API 19 target when available.
 
 ## Scope boundary
 
-This repository is only for Monster Hunter i for SH native Android API 19. Keep unrelated emulator, PocketDoJa, Pocket Duel, and Harvest Moon work out.
+This repository is only for Monster Hunter i for SH native Android API 19. Keep unrelated emulator projects, PocketDoJa, Pocket Duel, and Harvest Moon work out.
