@@ -198,3 +198,25 @@ The next disassembly artifact completed successfully (GitHub Actions run [462395
 - The nearby string table contains `segment format %d: %dbytes %dsegments`, `polygon format`, `normal format`, and `vertex format` diagnostics, as well as `MTRA could not be created`. This places the serializer in the converter's structured binary-output area, but the exact relationship between each field and an MTRA segment type is not yet proven.
 
 This narrows the next task: identify the object layout passed into `0x414CD0 / 0x414D30`, map each append call to its source field and count, then correlate the resulting output bytes with the headers and payload sizes in the known MTRA assets. The helper is now understood as a generic buffer writer; it is not itself the type-3 encoder.
+
+
+## Candidate segment-format-3 encoder isolated (2026-11-29)
+
+A whole-executable direct-call scan plus expanded windows identified a more relevant routine than the mode-4/5 serializers:
+
+- `0x411E60` is a large buffer-building routine. Near its end (`0x41395C`), it formats the diagnostic string at `0x479B94`, which is the `segment format %d: %dbytes %dsegments` message. This ties the routine directly to segment-format output.
+- At entry, it selects a segment format value in `EDI`:
+  - value **3** when the four input dimension/count parameters meet the smallest-case checks (first and third values at most 1, and the second/fourth conditions satisfied);
+  - value **4** for the next supported range;
+  - value **5** for the larger supported range.
+  The selected value is written into a 16-bit field at local output-header offset `+0x88` (relative to the function's stack frame).
+- The routine later compares the selected format to 3 and conditionally omits a 4-byte header field for format 3. This is direct evidence that format 3 has a distinct output layout, not merely a label alias for format 4/5.
+- It walks source records with a `0x40` stride, separates records based on flag bit `0x08` and a field equal to 3, accumulates per-track counts, and emits several arrays through the generic buffer append helper `0x41CE70`.
+- Helper `0x413A20` examines signed 16-bit value ranges and selects one of four packed widths: 8-bit ([-128,127]), 10-bit ([-512,511]), 12-bit ([-2048,2047]), or 16-bit ([-32768,32767]). This is strong evidence that the segment writer contains compact quantization/bit-packing logic.
+- The earlier routines `0x414CD0` and `0x414D30` are separate serializers hard-wired to modes 4 and 5. They are not the format-3 encoder and should not be used as a substitute.
+
+### Current interpretation
+
+`0x411E60` is now the leading candidate for the converter's segment-format-3 writer. Its diagnostic string, explicit format selector value 3, format-specific header branch, and packed-value helpers align with the segment-format-3 problem we need to solve. However, the precise correspondence between this converter's "segment format 3" and the runtime parser's MTRA segment-type-3 tag still needs byte-level confirmation against actual MTRA payloads.
+
+The parser remains unchanged. Next: identify callers of `0x411E60`, map the generated header fields and packed arrays to the existing MTRA type-3 parser expectations, then build a fixture-level decoder test before changing runtime code.
