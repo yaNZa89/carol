@@ -14,6 +14,9 @@ jobs:
   inspect-sdk:
     runs-on: ubuntu-22.04
     steps:
+      - name: Checkout Carol forensic tools
+        uses: actions/checkout@v4
+
       - name: Download preserved HI Corporation SDK archives
         shell: bash
         run: |
