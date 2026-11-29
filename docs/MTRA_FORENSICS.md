@@ -167,3 +167,22 @@ This provides a more useful scope boundary:
 - Therefore, type 3 is **not universal to every animated 3D asset** in the extracted sample. It is, however, shared across the player and multiple large-monster animation resources. It may represent a specialized animation channel used by those rigs, but its semantics are still unproven.
 
 This classification is based on paired asset naming and the extracted asset inventory; it does not yet establish which exact bones or transforms type 3 drives. The parser remains unchanged. The next task is to inspect the newly expanded converter code windows around the conversion entry and failure/writer paths, then trace the source-TRA object fields into emitted MTRA segments.
+
+
+## TRA reader / animation-record structure (2026-11-29, static converter trace)
+
+The expanded converter report now exposes a stronger source-side trace:
+
+- The conversion entry around `0x4087f4` passes the status text `Converting TRA files to MTRA` into the conversion/logging helper, then continues through the TRA processing path.
+- The path around `0x415f77` constructs a parsed TRA-side object, calls `0x41f390`, then passes the resulting object to `0x419f20`.
+- `0x419f20` validates a 32-bit marker `0x1234567B`, reads two 32-bit header values, and allocates an array of records using a `0xAC` (172-byte) stride. The record count controls the loop.
+- For each record, the parser reads a length-prefixed name/string, four 3-float vectors (12 float32 values total), then ten channel/track blocks. The ten channel blocks are selected by walking the constant/data range `0x479D60` through `0x479D88` in 4-byte steps. Each block contains a count followed by repeated pairs of a 32-bit frame/index and a float32 value.
+- The four vector triplets are stored at record offsets `+0x04`, `+0x10`, `+0x1C`, and `+0x28`; the track-pair arrays are attached to the record's track storage. The converter later calls `0x419720` for each record.
+- `0x419720` passes several groups of track arrays to `0x4197C0`, then sends the final group to `0x419340`. The latter routines operate on keyframe-like pair arrays and floating-point values. Their precise semantic labels (translation/rotation/scale or other channels) are not proven yet.
+- The output-side path selected around `0x40892C` calls `0x414CD0` or `0x414D30`; these routines serialize multiple fixed-size fields through the shared `0x41CE70` helper and finalize through `0x414F30` / `0x41CFB0`. This is a promising output-writer boundary, but we have not yet mapped its emitted byte stream to MTRA segment type numbers.
+
+### What this does and does not establish
+
+This confirms that the vendor converter's TRA input contains per-record vector data plus ten scalar keyframe channels, and that a later stage processes those channels before output serialization. It does **not** yet prove which of those ten channels becomes MTRA type 3, nor whether a channel maps to a bone transform, a visibility/attribute track, or another animation property.
+
+The existing parser for MTRA type 3 remains unchanged. Next: trace the `0x414CD0 / 0x414D30` writer boundary and the helper `0x41CE70`, then compare emitted segment headers and payload lengths against known MTRA files. Do not implement type 3 until that mapping is demonstrated.
