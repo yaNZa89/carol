@@ -268,3 +268,28 @@ The `0x414CD0` and `0x414D30` wrappers call `0x414D90` with constants 4 and 5, t
 These fields line up with the MTRA v5 parser's file header (`MT`, version, action count, segment count, 16-byte opaque field, 32-bit header word). This is strong evidence that `0x414D90` is the whole-file MTRA v4/v5 serializer, and that the argument values 4 and 5 are **file versions**, not segment types.
 
 The v5 writer's segment payload assembly remains unresolved. The next target is to trace the object population and per-action/per-segment writer paths feeding `0x414D90`, especially the routines that append each segment's one-byte kind and its payload. Do not modify the runtime Type 3 parser yet.
+
+
+## Exact MTRA segment Type 3 writer found (2026-11-29)
+
+The per-action segment dispatch is now mapped, and it directly proves the converter's Type 3 tag:
+
+- `0x413C60` receives a segment-record index, computes the record address from the action's segment-record array at object offset `+0x110`, reads the segment kind from record offset `+0x94`, increments that kind's counter at action offset `+0x134 + kind*2`, and dispatches through a seven-entry jump table for kinds 0–6.
+- Jump-table entry **3** calls `0x4143B0`.
+- `0x4143B0` starts by setting a local byte to **3** and appending exactly one byte through `0x415AD0`. This proves the converter emits the actual MTRA segment kind 3 here, not the similarly numbered MB intermediate format.
+- `0x415AD0` appends a caller-supplied byte count from a source pointer into the action's output buffer at object offset `+0x148`, growing the buffer when required.
+
+### Observed Type 3 payload structure
+
+The Type 3 writer emits:
+
+1. One-byte segment-kind marker `03`.
+2. A group of 16-bit header fields. Three values are converted from floats at source-record offsets `+0x9C`, `+0xA4`, and `+0xAC`; another is copied from the 16-bit field at `+0xC8`. A further converted value is derived from the float at the pointed-to record at `+0xE4` via `0x414F00`. The exact grouping and semantic labels remain under investigation.
+3. A count-controlled loop over records at source pointer offset `+0xCC`, with corresponding value arrays at `+0xD4` and `+0xDC`. Each iteration appends four 16-bit values: one source 16-bit field and three converted float values. Source records advance by `0x10` bytes.
+4. A final 16-bit count/value after the loop.
+
+The float conversion path uses `0x441D79` and `0x441E48`; their rounding/scaling must be decoded before implementing the reader. The helper at `0x414F00` also needs inspection.
+
+**Confirmed:** the source record kind 3 is dispatched to `0x4143B0`, which appends the literal byte `03` to the MTRA action buffer. The earlier MB intermediate format-3 builder is unrelated to this MTRA segment-kind writer.
+
+**Not yet confirmed:** semantic names, signedness/scaling, exact framing/byte grouping, and byte-for-byte agreement with representative player and monster payloads. Keep the runtime parser unchanged. Next inspect `0x441D79`, `0x441E48`, `0x414F00`, and the action finalizer `0x414C10`, then compare the generated structure with on-disk Type 3 payloads.
