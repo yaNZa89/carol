@@ -43,9 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/mtra-java
-          javac -source 8 -target 8 -d build/mtra-java \\
-            native-android/app/src/main/java/com/yanza/monsterhunter/MtraFile.java \\
-            tests/MtraParserProbe.java
+          javac -source 8 -target 8 -d build/mtra-java native-android/app/src/main/java/com/yanza/monsterhunter/MtraFile.java tests/MtraParserProbe.java
           java -cp build/mtra-java com.yanza.monsterhunter.MtraParserProbe test-assets/extracted-assets/*.mtra
 
       - name: Validate all preserved MTRA assets
