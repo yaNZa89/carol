@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Statically locate MTRA-related strings and their x86 code references.
+"""Statically locate MTRA-related strings and inspect selected x86 code windows.
 
-The vendor executables are downloaded by CI into a temporary directory and are
+Vendor executables are downloaded by CI into a temporary directory and are
 never executed or committed. This tool performs PE32/x86 inspection only.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ TARGETS = (
 )
 
 
-def analyze(path: Path) -> dict:
+def analyze(path: Path, windows: list[tuple[int, int]]) -> dict:
     pe = pefile.PE(str(path), fast_load=True)
     image_base = pe.OPTIONAL_HEADER.ImageBase
     strings: dict[str, list[int]] = {}
@@ -51,7 +51,7 @@ def analyze(path: Path) -> dict:
     md.detail = True
     executable = []
     for section in pe.sections:
-        if section.Characteristics & 0x20000000:  # IMAGE_SCN_MEM_EXECUTE
+        if section.Characteristics & 0x20000000:
             executable.extend(md.disasm(
                 section.get_data(), image_base + section.VirtualAddress
             ))
@@ -74,6 +74,19 @@ def analyze(path: Path) -> dict:
                 ],
             })
 
+    code_windows = []
+    for start, end in windows:
+        instructions = [
+            {"address": hex(ins.address), "mnemonic": ins.mnemonic, "op_str": ins.op_str}
+            for ins in executable if start <= ins.address < end
+        ]
+        code_windows.append({
+            "start_va": hex(start),
+            "end_va": hex(end),
+            "instruction_count": len(instructions),
+            "instructions": instructions,
+        })
+
     return {
         "file": path.name,
         "machine": hex(pe.FILE_HEADER.Machine),
@@ -81,22 +94,40 @@ def analyze(path: Path) -> dict:
         "target_strings": {k: [hex(v) for v in vals] for k, vals in strings.items()},
         "xref_count": len(xrefs),
         "xrefs": xrefs,
-        "note": "Static PE32/x86 disassembly only; the vendor executable was not run.",
+        "code_windows": code_windows,
+        "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
+
+
+def parse_window(value: str) -> tuple[int, int]:
+    try:
+        start, end = value.split(":", 1)
+        result = (int(start, 0), int(end, 0))
+    except (ValueError, TypeError) as exc:
+        raise argparse.ArgumentTypeError("window must be START:END, e.g. 0x401000:0x401100") from exc
+    if result[0] >= result[1]:
+        raise argparse.ArgumentTypeError("window START must be less than END")
+    return result
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("executable", type=Path)
     ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--window", action="append", type=parse_window, default=[])
     args = ap.parse_args()
-    result = analyze(args.executable)
+    result = analyze(args.executable, args.window)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "file": result["file"],
         "target_strings": result["target_strings"],
         "xref_count": result["xref_count"],
+        "code_windows": [
+            {"start_va": w["start_va"], "end_va": w["end_va"],
+             "instruction_count": w["instruction_count"]}
+            for w in result["code_windows"]
+        ],
     }, indent=2))
 
 
