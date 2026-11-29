@@ -133,7 +133,8 @@ jobs:
             --window 0x41f300:0x41f600 \
             --window 0x419340:0x419700 \
             --window 0x419700:0x419e60 \
-            --window 0x41a210:0x41a650 \
+            --window 0x41a210:0x41a900 \
+            --window 0x41ac00:0x41b400 \
             --window 0x414c00:0x415100 \
             --window 0x414f30:0x415050 \
             --window 0x41cd60:0x41d110 \
@@ -151,6 +152,7 @@ jobs:
             --data-window 0x479b20:0x479cb0 \
             --data-window 0x441a00:0x441d20 \
             --data-window 0x46a240:0x46a270 \
+            --data-window 0x46a280:0x46a2a0 \
             --call-target 0x414d30 \
             --call-target 0x414cd0 \
             --call-target 0x414d90 \
@@ -160,6 +162,11 @@ jobs:
             --call-target 0x419340 \
             --call-target 0x419720 \
             --call-target 0x4197c0 \
+            --call-target 0x41ac00 \
+            --call-target 0x41af70 \
+            --call-target 0x418fc0 \
+            --call-target 0x419280 \
+            --call-target 0x418930 \
             --call-target 0x41a2b0 \
             --call-target 0x413c60 \
             --call-target 0x4143b0 \
