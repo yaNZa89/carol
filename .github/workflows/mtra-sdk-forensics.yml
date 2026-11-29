@@ -81,6 +81,9 @@ jobs:
           python3 tools/inspect_mtra_vendor_sdk.py sdk/m3dconverter_v5_1/m3dconverter_v5_1/M3DConverter5.1.exe \
             --window 0x408700:0x408a00 \
             --window 0x408e00:0x409800 \
+            --window 0x411c00:0x412380 \
+            --window 0x4125f0:0x412d20 \
+            --window 0x413780:0x413b20 \
             --window 0x414d00:0x415100 \
             --window 0x415b00:0x416300 \
             --window 0x415f70:0x416300 \
