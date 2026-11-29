@@ -200,7 +200,7 @@ The next disassembly artifact completed successfully (GitHub Actions run [462395
 This narrows the next task: identify the object layout passed into `0x414CD0 / 0x414D30`, map each append call to its source field and count, then correlate the resulting output bytes with the headers and payload sizes in the known MTRA assets. The helper is now understood as a generic buffer writer; it is not itself the type-3 encoder.
 
 
-## Candidate segment-format-3 encoder isolated (2026-11-29)
+## MB intermediate segment-format-3 builder (not yet linked to MTRA Type 3)
 
 A whole-executable direct-call scan plus expanded windows identified a more relevant routine than the mode-4/5 serializers:
 
@@ -213,11 +213,11 @@ A whole-executable direct-call scan plus expanded windows identified a more rele
 - The routine later compares the selected format to 3 and conditionally omits a 4-byte header field for format 3. This is direct evidence that format 3 has a distinct output layout, not merely a label alias for format 4/5.
 - It walks source records with a `0x40` stride, separates records based on flag bit `0x08` and a field equal to 3, accumulates per-track counts, and emits several arrays through the generic buffer append helper `0x41CE70`.
 - Helper `0x413A20` examines signed 16-bit value ranges and selects one of four packed widths: 8-bit ([-128,127]), 10-bit ([-512,511]), 12-bit ([-2048,2047]), or 16-bit ([-32768,32767]). This is strong evidence that the segment writer contains compact quantization/bit-packing logic.
-- The earlier routines `0x414CD0` and `0x414D30` are separate serializers hard-wired to modes 4 and 5. They are not the format-3 encoder and should not be used as a substitute.
+- The routines `0x414CD0` and `0x414D30` are wrappers for MTRA file versions 4 and 5, respectively; their mode argument is the MTRA file version, not a segment type.
 
 ### Current interpretation
 
-`0x411E60` is now the leading candidate for the converter's segment-format-3 writer. Its diagnostic string, explicit format selector value 3, format-specific header branch, and packed-value helpers align with the segment-format-3 problem we need to solve. However, the precise correspondence between this converter's "segment format 3" and the runtime parser's MTRA segment-type-3 tag still needs byte-level confirmation against actual MTRA payloads.
+`0x411E60` is a segment-format-3 builder for an MB-prefixed intermediate file. It is not established as the MTRA Type 3 encoder. The MB magic and file-stream wrapper show that this output is a separate file product or intermediate. Do not map its format selector to the MTRA segment tag without evidence from the MTRA writer.
 
 The parser remains unchanged. Next: identify callers of `0x411E60`, map the generated header fields and packed arrays to the existing MTRA type-3 parser expectations, then build a fixture-level decoder test before changing runtime code.
 
@@ -233,13 +233,13 @@ The whole-binary xref report found four direct callers of `0x411E60`:
 | `0x41184A` | `2, 2, 3, 1` |
 | `0x4118BA` | `2, 2, 4, 1` |
 
-The first caller's four scalar arguments cause the encoder's dimension checks to select format 3. The other three select format 4 or 5 according to the size/count checks. All four callers then pass the returned buffer through `0x41CDC0` and the same helper sequence (`0x441B84`, `0x441B07`, `0x441A1E`). This confirms the routine is one of several parallel format-building paths in a shared conversion pipeline.
+The first caller's four scalar arguments cause the encoder's dimension checks to select format 3. The other three select format 4 or 5 according to the size/count checks. All four callers then pass the returned buffer through `0x41CDC0` and the same helper sequence (`0x441B84`, `0x441B07`, `0x441A1E`). This confirms the routine is one of several parallel MB intermediate-file format-building paths in the converter.
 
 Important qualification from the expanded writer body:
 
-- The returned intermediate buffer is prefixed by the two-byte constant `MB` (VA `0x479C68`) before its count/header fields are appended.
+- The returned intermediate buffer is prefixed by the two-byte constant `MB` (VA `0x479C68`) before its count/header fields are appended. Its callers open a path using `wb` (VA `0x479B30` contains the literal `wb`), pass the buffer to the file-stream writer, and close the stream. Thus this routine writes an MB file, not the final MTRA file.
 - The function writes the selected 3/4/5 format value into an intermediate header and conditionally omits a 4-byte field when that value is 3.
-- Therefore, `0x411E60` demonstrably builds an **MB-prefixed intermediate segment-format buffer**. It is not yet proven that the 3/4/5 selector is the final one-byte MTRA segment tag. The `0x41CDC0` handoff and subsequent helpers must be traced before equating the internal format number with MTRA segment type 3.
+- Therefore, `0x411E60` demonstrably builds an **MB-prefixed intermediate segment-format buffer**. It is not yet proven that the 3/4/5 selector is the final one-byte MTRA segment tag. The `0x41CDC0` handoff and helpers `0x441B84`, `0x441B07`, and `0x441A1E` were traced: they flush/write/close the file stream. They confirm MB-file output, not an MTRA segment conversion.
 
 ### Independent on-disk Type 3 evidence
 
@@ -251,4 +251,20 @@ The actual MTRA v5 asset files do contain one-byte segment tag `03`. Examples fr
 - `m_ranpos.mtra`: action 0, segment 22, file offset `0x1E4`; bytes begin `03 00 00 00 00 00 06 00 00 00 ...`.
 - `m_aputo.mtra`: action 2, segment 4, file offset `0xEC0`; bytes begin `03 00 00 00 00 00 04 00 00 00 ...`.
 
-These on-disk records establish the presence and distribution of MTRA tag 3, but their payload layout is still unknown. The next correlation step is to trace `0x41CDC0` and the three post-handoff helpers, then determine whether the MB intermediate is transformed into the exact `03 ...` MTRA payload or is a separate conversion product.
+These on-disk records establish the presence and distribution of MTRA tag 3, but their payload layout is still unknown. The next correlation step is now the actual MTRA v5 writer and its per-action/per-segment record assembly. The MB output is kept separate until evidence links it to the MTRA payload.
+
+
+## MTRA file-version writer identified (2026-11-29)
+
+The `0x414CD0` and `0x414D30` wrappers call `0x414D90` with constants 4 and 5, then write the returned buffer to a file opened in `wb` mode. The data constant at VA `0x479C88` begins with `MT 00 00`, and `0x414D90` appends it followed by:
+
+- the 16-bit version argument (4 or 5);
+- a 16-bit field from object offset `+0x130`;
+- a 16-bit field from object offset `+0x132`;
+- 16 bytes from object offset `+0x134`;
+- 4 bytes from object offset `+0x144`;
+- subsequent variable-length data and helper-generated records.
+
+These fields line up with the MTRA v5 parser's file header (`MT`, version, action count, segment count, 16-byte opaque field, 32-bit header word). This is strong evidence that `0x414D90` is the whole-file MTRA v4/v5 serializer, and that the argument values 4 and 5 are **file versions**, not segment types.
+
+The v5 writer's segment payload assembly remains unresolved. The next target is to trace the object population and per-action/per-segment writer paths feeding `0x414D90`, especially the routines that append each segment's one-byte kind and its payload. Do not modify the runtime Type 3 parser yet.
