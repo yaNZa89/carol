@@ -186,3 +186,15 @@ The expanded converter report now exposes a stronger source-side trace:
 This confirms that the vendor converter's TRA input contains per-record vector data plus ten scalar keyframe channels, and that a later stage processes those channels before output serialization. It does **not** yet prove which of those ten channels becomes MTRA type 3, nor whether a channel maps to a bone transform, a visibility/attribute track, or another animation property.
 
 The existing parser for MTRA type 3 remains unchanged. Next: trace the `0x414CD0 / 0x414D30` writer boundary and the helper `0x41CE70`, then compare emitted segment headers and payload lengths against known MTRA files. Do not implement type 3 until that mapping is demonstrated.
+
+
+## Output buffer helper trace (2026-11-29)
+
+The next disassembly artifact completed successfully (GitHub Actions run [46239553348](https://github.com/yaNZa89/carol/actions/runs/46239553348)) and exposed the shared helper at `0x41CE70`.
+
+- `0x41CE70` is a bounded append/copy routine: it receives a buffer descriptor, a source pointer, a byte width, and a repeat/count value; it copies the requested bytes into the output buffer and grows the backing allocation when required. It sets an error state on allocation/size failure.
+- Both `0x414CD0` and `0x414D30` call this helper repeatedly with field widths including 2, 4, and 16 bytes, then finalize through the surrounding conversion/output path.
+- `0x414D90` is a common field-serialization routine selected with mode values 4 and 5 by those two callers. It walks a fixed collection of fields from the conversion object and appends them into the output buffer.
+- The nearby string table contains `segment format %d: %dbytes %dsegments`, `polygon format`, `normal format`, and `vertex format` diagnostics, as well as `MTRA could not be created`. This places the serializer in the converter's structured binary-output area, but the exact relationship between each field and an MTRA segment type is not yet proven.
+
+This narrows the next task: identify the object layout passed into `0x414CD0 / 0x414D30`, map each append call to its source field and count, then correlate the resulting output bytes with the headers and payload sizes in the known MTRA assets. The helper is now understood as a generic buffer writer; it is not itself the type-3 encoder.
