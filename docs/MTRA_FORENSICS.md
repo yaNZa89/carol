@@ -220,3 +220,35 @@ A whole-executable direct-call scan plus expanded windows identified a more rele
 `0x411E60` is now the leading candidate for the converter's segment-format-3 writer. Its diagnostic string, explicit format selector value 3, format-specific header branch, and packed-value helpers align with the segment-format-3 problem we need to solve. However, the precise correspondence between this converter's "segment format 3" and the runtime parser's MTRA segment-type-3 tag still needs byte-level confirmation against actual MTRA payloads.
 
 The parser remains unchanged. Next: identify callers of `0x411E60`, map the generated header fields and packed arrays to the existing MTRA type-3 parser expectations, then build a fixture-level decoder test before changing runtime code.
+
+
+## Segment encoder caller mapping and MTRA tag comparison (2026-11-29)
+
+The whole-binary xref report found four direct callers of `0x411E60`:
+
+| Call site | Immediate arguments pushed before call (right-to-left) |
+|---|---|
+| `0x41176A` | `1, 0, 1, 1` |
+| `0x4117DA` | `2, 2, 2, 1` |
+| `0x41184A` | `2, 2, 3, 1` |
+| `0x4118BA` | `2, 2, 4, 1` |
+
+The first caller's four scalar arguments cause the encoder's dimension checks to select format 3. The other three select format 4 or 5 according to the size/count checks. All four callers then pass the returned buffer through `0x41CDC0` and the same helper sequence (`0x441B84`, `0x441B07`, `0x441A1E`). This confirms the routine is one of several parallel format-building paths in a shared conversion pipeline.
+
+Important qualification from the expanded writer body:
+
+- The returned intermediate buffer is prefixed by the two-byte constant `MB` (VA `0x479C68`) before its count/header fields are appended.
+- The function writes the selected 3/4/5 format value into an intermediate header and conditionally omits a 4-byte field when that value is 3.
+- Therefore, `0x411E60` demonstrably builds an **MB-prefixed intermediate segment-format buffer**. It is not yet proven that the 3/4/5 selector is the final one-byte MTRA segment tag. The `0x41CDC0` handoff and subsequent helpers must be traced before equating the internal format number with MTRA segment type 3.
+
+### Independent on-disk Type 3 evidence
+
+The actual MTRA v5 asset files do contain one-byte segment tag `03`. Examples from the inventory:
+
+- `m_pc1.mtra`: action 0, segment 31, file offset `0x2F5`; bytes begin `03 00 00 00 00 00 08 00 00 00 ...`.
+- `m_reusu.mtra`: action 0, segment 2, file offset `0x6A`; bytes begin `03 00 00 00 00 00 02 00 00 00 ...`.
+- `m_rango.mtra`: action 1, segment 26, file offset `0x4EF`; bytes begin `03 00 00 00 00 00 07 00 00 00 ...`.
+- `m_ranpos.mtra`: action 0, segment 22, file offset `0x1E4`; bytes begin `03 00 00 00 00 00 06 00 00 00 ...`.
+- `m_aputo.mtra`: action 2, segment 4, file offset `0xEC0`; bytes begin `03 00 00 00 00 00 04 00 00 00 ...`.
+
+These on-disk records establish the presence and distribution of MTRA tag 3, but their payload layout is still unknown. The next correlation step is to trace `0x41CDC0` and the three post-handoff helpers, then determine whether the MB intermediate is transformed into the exact `03 ...` MTRA payload or is a separate conversion product.
