@@ -25,7 +25,7 @@ final class BoneSkeleton {
         in.close();
         String json=new String(out.toByteArray(),"UTF-8").trim();
         // The archived exporter appended the two literal characters "\\n" after the JSON root.
-        if(json.endsWith("\\\\n")) json=json.substring(0,json.length()-2).trim();
+        if(json.endsWith("\\n")) json=json.substring(0,json.length()-2).trim();
         try {
             JSONObject root=new JSONObject(json);
             JSONArray bones=root.getJSONArray("bones");
