@@ -42,7 +42,7 @@ Source provenance:
 ## Remaining stages
 
 1. Finish native asset loading and confirm mesh/texture decoding through code-level diagnostics.
-2. Complete MTRA keyframe decoding and validate the skeleton hierarchy.
+2. Decode MTRA v5 type-3 keyframes and prove segment-to-bone binding; the exported skeleton hierarchy is already structurally validated.
 3. Bind animation tracks to the 47-bone player mesh and implement skinning.
 4. Decode scene/map/model/texture resources needed for the village and battle scenes.
 5. Build the native game loop, player movement, camera, HUD, menus, combat and save/state handling.
