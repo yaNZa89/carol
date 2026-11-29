@@ -45,7 +45,8 @@ Source provenance:
 - Native Gradle project has been migrated into this repository.
 - The failed emulator-based workflow has been removed at the project owner's direction. No emulator is being built or maintained as a project deliverable.
 - The native MTRA reader compiled with Java 8 source/target compatibility and parsed all 10 preserved v5 MTRA binaries. This is a parser-level test, not an Android APK build.
-- Native APK build and rendering validation remain pending; do not claim a successful APK or playable game without actual build evidence.
+- GitHub Actions build [46270961300](https://github.com/yaNZa89/carol/actions/runs/46270961300) succeeded and produced the API 19 debug APK (87,001 bytes). It packages player.obj, gard_00.png, player.skeleton.json, and player.mtra from the preserved asset artifact.
+- This is still a static 3D preview APK. No installation, rendering, or gameplay validation on a physical Android 4.4 device has been performed.
 
 ## Latest MTRA investigation checkpoint (2026-11-29)
 
@@ -59,7 +60,7 @@ Source provenance:
 
 ## Remaining stages
 
-1. Add the extracted player mesh, texture, skeleton, and MTRA assets to the native Android asset pipeline; the current repository tree does not yet contain the renderer's expected player.obj and gard_00.png.
+1. Make the player mesh/texture/skeleton/MTRA asset staging reproducible and durable; the current build workflow downloads the preserved asset artifact and stages the files into the APK.
 2. Prove segment-index-to-bone-index ordering and validate Type 3 interpolation/time behavior.
 3. Add a runtime pose evaluator and skeletal deformation, then render animated player and monster models.
 4. Decode scene/map/model/texture resources needed for the village and battle scenes.
