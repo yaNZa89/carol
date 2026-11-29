@@ -14,7 +14,7 @@ This repository is the single working home for the Monster Hunter i for SH nativ
 - source/: original DoJa package inputs (.jar, .jam, .sp)
 - tools/: asset inventory and binary format decoders
 - native-android/: Android application prototype and GLES2 renderer
-- .github/workflows/: asset analysis and native API-19 build/smoke-test workflows
+- .github/workflows/: source-asset analysis only
 - docs/: migration notes, verified findings, and project status
 
 ## Verified source inputs
@@ -36,7 +36,7 @@ These inputs and the native prototype were recovered from yaNZa89/Project-Doja-A
 - Example mesh pc1_gard_00.mbac: 589 vertices, 439 triangles, 295 quads, 47 bones.
 - m_pc1.mtra: 42,019 bytes, version 5; 43 actions and 47 segments/action in the structural inventory.
 - Native Android project recovered: API 19 minimum, portrait Activity, GLES2 model-preview renderer, and physical D-pad/softkey input hooks.
-- Native preview CI now builds an APK and is configured to boot an API 19 emulator, install the APK, launch it, and retain evidence.
+- Native Android source project is present; emulator-based CI was removed. APK build and game runtime development remain separate native engineering tasks.
 
 ## Important limits
 
@@ -44,9 +44,9 @@ The recovered Android app is currently a static 3D model viewer prototype, not t
 - No battle loop, player movement, menus, combat, map traversal, or complete gameplay yet.
 - MTRA keyframe decoding and animation-to-skeleton binding are incomplete.
 - Skeleton JSON is exported but not yet consumed by the renderer.
-- The current model preview and API-19 workflow still need a confirmed successful CI run and visual render inspection.
+- The native model preview still needs asset/render validation; no emulator workflow is part of the project.
 
-Do not describe the APK as playable or device-verified until the API-19 emulator/device test passes and the expected model is visibly rendered.
+Do not describe the prototype as playable or device-verified until it has been built and validated on a real Android 4.4 target.
 
 ## Scope guard
 
