@@ -151,7 +151,8 @@ def analyze(path: Path, windows: list[tuple[int, int]], data_windows_requested: 
         "xref_count": len(xrefs),
         "xrefs": xrefs,
         "code_windows": code_windows,
-        "data_windows": data_windows,\n        "call_xrefs": call_xrefs,
+        "data_windows": data_windows,
+        "call_xrefs": call_xrefs,
         "pointer_refs": pointer_refs,
         "note": "Static PE32/x86 disassembly only; vendor executables were not run.",
     }
