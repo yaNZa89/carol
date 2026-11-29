@@ -1,4 +1,4 @@
-name: MTRA vendor SDK forensics # refreshed call-site scan
+name: MTRA vendor SDK forensics # corrected call-target CLI
 
 on:
   push:
