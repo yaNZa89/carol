@@ -293,3 +293,23 @@ The float conversion path uses `0x441D79` and `0x441E48`; their rounding/scaling
 **Confirmed:** the source record kind 3 is dispatched to `0x4143B0`, which appends the literal byte `03` to the MTRA action buffer. The earlier MB intermediate format-3 builder is unrelated to this MTRA segment-kind writer.
 
 **Not yet confirmed:** semantic names, signedness/scaling, exact framing/byte grouping, and byte-for-byte agreement with representative player and monster payloads. Keep the runtime parser unchanged. Next inspect `0x441D79`, `0x441E48`, `0x414F00`, and the action finalizer `0x414C10`, then compare the generated structure with on-disk Type 3 payloads.
+
+
+### Type 3 numeric quantization helpers (2026-11-29)
+
+The constants referenced by the Type 3 writer and its angle helper were decoded from the converter's read-only data section:
+
+| VA | Value | Use |
+|---|---:|---|
+| `0x46A240` | `4096.0f` | Primary fixed-point scale |
+| `0x46A248` | `0.5f` | Half-unit bias before integer conversion |
+| `0x46A250` | `0.5` (float64) | Half-unit bias in the angle helper |
+| `0x46A258` | `1/(2π)` (float64) | Radian-to-turn conversion |
+
+In `0x4143B0`, the three float fields at source offsets `+0x9C`, `+0xA4`, and `+0xAC` are each multiplied by `4096.0` and biased by `+0.5` before conversion. In `0x414F00`, the float at the referenced record's `+0xE4` path is converted using `value * 4096.0 * (1/(2π)) + 0.5`. This strongly indicates a 4096-unit fixed-point scale for the first three values and a 4096-step full-turn encoding for the angular value.
+
+`0x441E48` temporarily sets the x87 rounding-control bits to round toward zero, executes `fistp qword`, restores the prior control word, and returns the resulting 64-bit integer in `EDX:EAX`. Combined with the explicit `+0.5` bias in the Type 3 caller, this implements round-to-nearest for ordinary non-negative inputs. Negative-value behavior should be checked against actual source samples before encoding a decoder. `0x441D79` is a preceding floating-point normalization/exception-handling helper; its full CRT/locale internals are not assigned semantic meaning yet.
+
+This is a substantial format constraint: Type 3 is not storing raw float32 values. It stores quantized 16-bit integer values derived from scaled floats, and at least one value uses angle normalization in turns. The original source field semantics (e.g. translation/rotation component names) remain unproven.
+
+Caution for sample analysis: searching raw files for `03 00 00 00 00 00` can find false positives inside payloads. The next `03` byte sequence is not a segment boundary unless the complete action/segment framing validates it. Do not infer Type 3 record lengths from byte-pattern scans alone.
