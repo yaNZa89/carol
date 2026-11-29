@@ -313,3 +313,30 @@ In `0x4143B0`, the three float fields at source offsets `+0x9C`, `+0xA4`, and `+
 This is a substantial format constraint: Type 3 is not storing raw float32 values. It stores quantized 16-bit integer values derived from scaled floats, and at least one value uses angle normalization in turns. The original source field semantics (e.g. translation/rotation component names) remain unproven.
 
 Caution for sample analysis: searching raw files for `03 00 00 00 00 00` can find false positives inside payloads. The next `03` byte sequence is not a segment boundary unless the complete action/segment framing validates it. Do not infer Type 3 record lengths from byte-pattern scans alone.
+
+
+## Type 3 record framing confirmed against the complete asset set (2026-11-29)
+
+The writer analysis now resolves the Type 3 record framing. `0x4143B0` emits this exact byte layout:
+
+| Field | Encoding | Size |
+|---|---|---:|
+| Segment kind | literal `0x03` | 1 byte |
+| Three base values | signed little-endian int16, each produced from its source float using `value * 4096 + 0.5` before integer conversion | 6 bytes |
+| Keyframe count | unsigned little-endian uint16 | 2 bytes |
+| Keyframes | repeated `uint16 frame_index` + three signed int16 values quantized at scale 4096 | 8 bytes each |
+| Angular value | signed little-endian int16, produced from radians using `value * 4096 / (2π) + 0.5` before integer conversion | 2 bytes |
+
+Therefore the total Type 3 segment size is exactly `11 + 8 * keyframe_count` bytes, including the one-byte type marker. The three base values come from source offsets `+0x9C`, `+0xA4`, and `+0xAC`; the count comes from `+0xC8`; the keyframe index/value arrays are sourced from the records and pointers at `+0xCC`, `+0xD4`, and `+0xDC`; and the final angular value is derived from the float reached through `+0xE4`.
+
+This framing was independently checked at the first Type 3 occurrence in all five affected v5 files. For each, the computed end offset lands exactly on the next valid segment kind (1, 1, 1, 4, and 3 respectively). More importantly, the new parser then consumed every action, segment, auxiliary table, and the fixed 20-byte trailer across the complete inventory without any trailing bytes.
+
+### Parser implementation and validation
+
+- `tools/inspect_mtra.py` now decodes Type 3 using `struct.unpack("<3hH", ...)`, `r.records(count, "<Hhhh")`, and a final signed int16 angle.
+- `tests/test_inspect_mtra.py` adds synthetic tests for signed base values, keyframe tuples, angle values, zero-keyframe records, and the boundary before a following Type 1 segment.
+- Workflow run [46241391585](https://github.com/yaNZa89/carol/actions/runs/46241391585) ran the unit tests and downloaded the preserved asset-inventory artifact from run `46220022220`. Its Type 3 inventory validation step completed successfully.
+- Full preserved v5 set: **10 files parsed completely**; **104 Type 3 segments** and **564 Type 3 keyframes** decoded. The five smaller v5 resources contain no Type 3 segments and also remain fully consumed.
+- `m_mosu.mtra` is the single v4 resource and remains explicitly unsupported by the v5 parser; it is not counted as a v5 failure.
+
+The Type 3 binary framing is now implemented and validated. Semantic labels for the three base values and three keyframe channels, interpolation behavior, and the runtime mapping to skeleton bones remain separate tasks. No Type 3 values have yet been applied to a rendered skeleton, and no native Android APK/runtime test is claimed by this parser milestone.
