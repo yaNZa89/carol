@@ -34,7 +34,7 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
 
     private final AssetManager assets;
     private FloatBuffer vertices;
-    private int vertexCount, program, textureId;
+    private int vertexCount, program, textureId, textureWidth, textureHeight;
     private int positionHandle, normalHandle, uvHandle, mvpHandle, textureHandle;
     private float yaw=18f, pitch=8f, zoom=2.7f;
     private boolean autoRotate=false;
@@ -64,8 +64,8 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
         uvHandle=GLES20.glGetAttribLocation(program,"aTexCoord");
         mvpHandle=GLES20.glGetUniformLocation(program,"uMvp");
         textureHandle=GLES20.glGetUniformLocation(program,"uTexture");
-        loadObj("player.obj");
         loadTexture("gard_00.png");
+        loadObj("player.obj");
     }
 
     private void loadObj(String name) {
@@ -88,9 +88,10 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
                 }
             }
             in.close();
-        } catch(Exception e) { points.clear(); uvs.clear(); faces.clear(); }
+        } catch(Exception e) { throw new IllegalStateException("Unable to load player.obj", e); }
 
-        if(points.isEmpty() || faces.isEmpty()) { vertexCount=0; return; }
+        if(points.isEmpty() || faces.isEmpty()) throw new IllegalStateException("player.obj contains no mesh vertices/faces");
+        if(textureWidth <= 0 || textureHeight <= 0) throw new IllegalStateException("Texture dimensions are unavailable");
         float minX=Float.MAX_VALUE,minY=Float.MAX_VALUE,minZ=Float.MAX_VALUE;
         float maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE,maxZ=-Float.MAX_VALUE;
         for(float[] p:points) {
@@ -110,7 +111,7 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
                 ti[i]=pair.length>1 && pair[1].length()>0 ? Integer.parseInt(pair[1])-1 : -1;
             }
             for(int i=1;i<n-1;i++) {
-                appendTriangle(expanded,points,uvs,vi[0],vi[i],vi[i+1],ti[0],ti[i],ti[i+1],cx,cy,cz,scale);
+                appendTriangle(expanded,points,uvs,vi[0],vi[i],vi[i+1],ti[0],ti[i],ti[i+1],cx,cy,cz,scale,textureWidth,textureHeight);
             }
         }
         vertexCount=expanded.size()/8;
@@ -121,31 +122,32 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
     }
 
     private static void appendTriangle(List<Float> out,List<float[]> p,List<float[]> uv,
-            int ia,int ib,int ic,int ta,int tb,int tc,float cx,float cy,float cz,float scale) {
+            int ia,int ib,int ic,int ta,int tb,int tc,float cx,float cy,float cz,float scale,int texWidth,int texHeight) {
         float[] a=p.get(ia), b=p.get(ib), c=p.get(ic);
         float abx=b[0]-a[0], aby=b[1]-a[1], abz=b[2]-a[2];
         float acx=c[0]-a[0], acy=c[1]-a[1], acz=c[2]-a[2];
         float nx=aby*acz-abz*acy, ny=abz*acx-abx*acz, nz=abx*acy-aby*acx;
         float len=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
         if(len>0f){nx/=len;ny/=len;nz/=len;}
-        addVertex(out,a,ta>=0?uv.get(ta):null,nx,ny,nz,cx,cy,cz,scale);
-        addVertex(out,b,tb>=0?uv.get(tb):null,nx,ny,nz,cx,cy,cz,scale);
-        addVertex(out,c,tc>=0?uv.get(tc):null,nx,ny,nz,cx,cy,cz,scale);
+        addVertex(out,a,ta>=0?uv.get(ta):null,nx,ny,nz,cx,cy,cz,scale,texWidth,texHeight);
+        addVertex(out,b,tb>=0?uv.get(tb):null,nx,ny,nz,cx,cy,cz,scale,texWidth,texHeight);
+        addVertex(out,c,tc>=0?uv.get(tc):null,nx,ny,nz,cx,cy,cz,scale,texWidth,texHeight);
     }
 
     private static void addVertex(List<Float> out,float[] p,float[] uv,float nx,float ny,float nz,
-            float cx,float cy,float cz,float scale) {
+            float cx,float cy,float cz,float scale,int texWidth,int texHeight) {
         out.add((p[0]-cx)*scale); out.add((p[1]-cy)*scale); out.add((p[2]-cz)*scale);
         out.add(nx); out.add(ny); out.add(nz);
-        out.add(uv==null?0f:uv[0]/128f);
-        out.add(uv==null?0f:1f-uv[1]/128f);
+        out.add(uv==null?0f:uv[0]/(float)texWidth);
+        out.add(uv==null?0f:1f-uv[1]/(float)texHeight);
     }
 
     private void loadTexture(String name) {
         Bitmap bitmap=null;
         try {
             bitmap=BitmapFactory.decodeStream(assets.open(name));
-            if(bitmap==null) return;
+            if(bitmap==null) throw new IllegalStateException("gard_00.png could not be decoded");
+            textureWidth=bitmap.getWidth(); textureHeight=bitmap.getHeight();
             int[] ids=new int[1];
             GLES20.glGenTextures(1,ids,0); textureId=ids[0];
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textureId);
@@ -154,7 +156,7 @@ final class HunterRenderer implements GLSurfaceView.Renderer {
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);
-        } catch(Exception ignored) { textureId=0; }
+        } catch(Exception e) { throw new IllegalStateException("Unable to load gard_00.png", e); }
         finally { if(bitmap!=null) bitmap.recycle(); }
     }
 
