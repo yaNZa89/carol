@@ -5,6 +5,7 @@ on:
     branches: [migration/asset-forensics]
     paths:
       - ".github/workflows/mtra-sdk-forensics.yml"
+      - "tools/inspect_mtra_vendor_sdk.py"
   workflow_dispatch:
 
 permissions:
@@ -78,6 +79,7 @@ jobs:
               done
           done
           python3 tools/inspect_mtra_vendor_sdk.py sdk/m3dconverter_v5_1/m3dconverter_v5_1/M3DConverter5.1.exe --output reports/converter-xrefs.json
+          python3 tools/inspect_mtra_vendor_sdk.py sdk/pvmicro_v5_0/pvmicro_v5_0/PVMicro5.0E.exe --output reports/pvmicro-xrefs.json
 
       - name: Upload forensic report only
         uses: actions/upload-artifact@v4
